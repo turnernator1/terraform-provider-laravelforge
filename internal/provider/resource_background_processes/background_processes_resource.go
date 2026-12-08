@@ -103,8 +103,9 @@ func (r *backgroundProcessesResource) Create(ctx context.Context, req resource.C
 		return
 	}
 
-	data.apply(&plan)
+	data.applyComputed(&plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(providerutil.NullUnknowns(&resp.State)...)
 }
 
 func (r *backgroundProcessesResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -154,8 +155,9 @@ func (r *backgroundProcessesResource) Update(ctx context.Context, req resource.U
 		return
 	}
 
-	data.apply(&plan)
+	data.applyComputed(&plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(providerutil.NullUnknowns(&resp.State)...)
 }
 
 func (r *backgroundProcessesResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -207,35 +209,43 @@ type backgroundProcessData struct {
 }
 
 func (d *backgroundProcessData) apply(m *BackgroundProcessesModel) {
-	m.Id = types.StringValue(d.ID)
-	m.Name = types.StringValue(d.Attributes.Name)
-	m.Command = types.StringValue(d.Attributes.Command)
-	m.User = types.StringValue(d.Attributes.User)
-	m.Status = types.StringValue(d.Attributes.Status)
-	m.CreatedAt = types.StringValue(d.Attributes.CreatedAt)
+	d.applyComputed(m)
+	// Forge's background process resource returns command, user, directory and
+	// processes, but not name, startsecs, stopsignal or stopwaitsecs. Only
+	// overwrite what the API actually returns, so refresh still detects drift on
+	// those fields without blanking the others.
+	if d.Attributes.Name != "" {
+		m.Name = types.StringValue(d.Attributes.Name)
+	}
+	if d.Attributes.Command != "" {
+		m.Command = types.StringValue(d.Attributes.Command)
+	}
+	if d.Attributes.User != "" {
+		m.User = types.StringValue(d.Attributes.User)
+	}
 	if d.Attributes.Directory != nil {
 		m.Directory = types.StringValue(*d.Attributes.Directory)
-	} else {
-		m.Directory = types.StringNull()
 	}
 	if d.Attributes.Processes != nil {
 		m.Processes = types.Int64Value(*d.Attributes.Processes)
 	}
 	if d.Attributes.Startsecs != nil {
 		m.Startsecs = types.Int64Value(*d.Attributes.Startsecs)
-	} else {
-		m.Startsecs = types.Int64Null()
 	}
 	if d.Attributes.Stopsignal != nil {
 		m.Stopsignal = types.StringValue(*d.Attributes.Stopsignal)
-	} else {
-		m.Stopsignal = types.StringNull()
 	}
 	if d.Attributes.Stopwaitsecs != nil {
 		m.Stopwaitsecs = types.Int64Value(*d.Attributes.Stopwaitsecs)
-	} else {
-		m.Stopwaitsecs = types.Int64Null()
 	}
+}
+
+// applyComputed copies only the fields Forge computes (id, status, created_at).
+// Used after create and update, where the configured inputs are authoritative.
+func (d *backgroundProcessData) applyComputed(m *BackgroundProcessesModel) {
+	m.Id = types.StringValue(d.ID)
+	m.Status = types.StringValue(d.Attributes.Status)
+	m.CreatedAt = types.StringValue(d.Attributes.CreatedAt)
 	if id, err := providerutil.ParseInt64(d.ID); err == nil {
 		m.BackgroundProcess = types.Int64Value(id)
 	}

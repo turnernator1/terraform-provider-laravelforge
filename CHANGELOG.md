@@ -20,6 +20,17 @@ on [Keep a Changelog](https://keepachangelog.com/), and the provider follows
 - After creating a server, inputs that weren't configured and aren't returned
   by the API are stored as null instead of unknown. Terraform rejected the
   unknown values, leaving the new (billed) server untracked.
+- `laravelforge_sites` and `laravelforge_background_processes` had the same
+  unknown-after-create problem (a created site was left untracked).
+- `laravelforge_sites` sends `allow_wildcard_subdomains` as a JSON boolean;
+  Forge rejects the string `"false"` with "must be true or false".
+- `laravelforge_background_processes` keeps its configured `name` (and
+  `startsecs`, `stopsignal`, `stopwaitsecs`) after create and update: Forge's
+  response doesn't include them, and blanking `name` failed the apply with
+  "inconsistent result after apply". Refresh only overwrites fields Forge
+  returns.
+- `laravelforge_region_vpcs` reads `subnets`, which Forge returns as an array;
+  decoding failed after the VPC had been created.
 
 ## [1.1.0] — 2026-11-02
 

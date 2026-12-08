@@ -5,8 +5,10 @@ package resource_region_vpcs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -139,9 +141,9 @@ func (r *regionVpcsResource) ImportState(ctx context.Context, req resource.Impor
 type regionVpcData struct {
 	ID         string `json:"id"`
 	Attributes struct {
-		Name      string  `json:"name"`
-		CidrBlock *string `json:"cidr_block"`
-		Subnets   *string `json:"subnets"`
+		Name      string          `json:"name"`
+		CidrBlock *string         `json:"cidr_block"`
+		Subnets   json.RawMessage `json:"subnets"` // Forge returns an array; stored as JSON text
 	} `json:"attributes"`
 }
 
@@ -155,8 +157,8 @@ func (d *regionVpcData) apply(m *RegionVpcsModel) {
 	} else {
 		m.CidrBlock = types.StringNull()
 	}
-	if d.Attributes.Subnets != nil {
-		m.Subnets = types.StringValue(*d.Attributes.Subnets)
+	if s := strings.TrimSpace(string(d.Attributes.Subnets)); s != "" && s != "null" {
+		m.Subnets = types.StringValue(s)
 	} else {
 		m.Subnets = types.StringNull()
 	}

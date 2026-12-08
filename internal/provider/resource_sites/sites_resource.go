@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -100,7 +101,7 @@ func (r *sitesResource) Create(ctx context.Context, req resource.CreateRequest, 
 	body := map[string]any{
 		"type": plan.Type.ValueString(),
 	}
-	addStr(body, "allow_wildcard_subdomains", plan.AllowWildcardSubdomains)
+	addBoolString(body, "allow_wildcard_subdomains", plan.AllowWildcardSubdomains)
 	addStr(body, "branch", plan.Branch)
 	addInt(body, "database_id", plan.DatabaseId)
 	addStr(body, "database_user_id", plan.DatabaseUserId)
@@ -165,6 +166,7 @@ func (r *sitesResource) Create(ctx context.Context, req resource.CreateRequest, 
 
 	data.apply(&plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(providerutil.NullUnknowns(&resp.State)...)
 }
 
 func (r *sitesResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -228,6 +230,7 @@ func (r *sitesResource) Update(ctx context.Context, req resource.UpdateRequest, 
 
 	data.apply(&plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(providerutil.NullUnknowns(&resp.State)...)
 }
 
 func (r *sitesResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -439,4 +442,19 @@ func getBool(attrs map[string]any, key string) types.Bool {
 		}
 	}
 	return types.BoolNull()
+}
+
+// addBoolString adds a string attribute that Forge validates as a boolean
+// (allow_wildcard_subdomains is typed as a string in the generated schema, but
+// Forge rejects "false" with "must be true or false"). "true"/"false"/"1"/"0"
+// are sent as JSON booleans; anything else is passed through unchanged.
+func addBoolString(body map[string]any, key string, v types.String) {
+	if v.IsNull() || v.IsUnknown() {
+		return
+	}
+	if b, err := strconv.ParseBool(v.ValueString()); err == nil {
+		body[key] = b
+		return
+	}
+	body[key] = v.ValueString()
 }
