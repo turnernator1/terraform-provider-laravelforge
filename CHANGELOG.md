@@ -6,6 +6,13 @@ on [Keep a Changelog](https://keepachangelog.com/), and the provider follows
 
 ## [Unreleased]
 
+### Changed
+
+- Refreshing `laravelforge_sites` reads `push_to_deploy`, `php_version` and
+  `branch` back from Forge, so a change made in Forge's UI shows up as drift in
+  the next plan and apply reverts it. These are the settings the site update
+  endpoint changes in place; other inputs still keep their configured values.
+
 ### Fixed
 
 - `laravelforge_servers` can be created. Planning failed with

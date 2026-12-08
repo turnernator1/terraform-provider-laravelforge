@@ -190,6 +190,8 @@ func (r *sitesResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	// type is required, so it is only ever null right after an import.
 	if state.Type.IsNull() {
 		data.applyImported(&state)
+	} else {
+		data.applyDrift(&state)
 	}
 	data.apply(&state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
@@ -370,6 +372,26 @@ func (d *siteData) applyImported(m *SitesModel) {
 		m.IsolatedUser = getStr(attrs, "user")
 	}
 	m.ZeroDowntimeDeployments = getBool(attrs, "zero_downtime_deployments")
+}
+
+// applyDrift refreshes the settings Forge's site update endpoint changes in
+// place (push to deploy, PHP version, branch) from what Forge reports, so a
+// change made in Forge's UI shows up as drift in the next plan and apply puts it
+// back. Values Forge omits or returns in a form the schema doesn't accept keep
+// their state value.
+func (d *siteData) applyDrift(m *SitesModel) {
+	attrs := d.Attributes
+	if v, ok := attrs["quick_deploy"].(bool); ok {
+		m.PushToDeploy = types.BoolValue(v)
+	}
+	if v := phpVersion(attrs["php_version"]); v != "" {
+		m.PhpVersion = types.StringValue(v)
+	}
+	if repo, ok := attrs["repository"].(map[string]any); ok {
+		if b, ok := repo["branch"].(string); ok && b != "" {
+			m.Branch = types.StringValue(b)
+		}
+	}
 }
 
 // sourceControlHosts maps the source control providers whose repository input
